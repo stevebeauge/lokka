@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { logger } from "./logger.js";
 import { LokkaClientId, LokkaDefaultTenantId, LokkaDefaultRedirectUri } from "./constants.js";
 import { loadIdentityPlugins } from "./identity-plugins.js";
+import { loadAuthenticationRecord, saveAuthenticationRecord } from "./auth-record-store.js";
 
 // Constants
 const ONE_HOUR_IN_MS = 60 * 60 * 1000; // One hour in milliseconds
@@ -124,6 +125,8 @@ export interface AuthConfig {
 export interface InteractiveCredentialBuildResult {
   options: InteractiveBrowserCredentialNodeOptions;
   cacheLoaded: boolean;
+  /** Effective cache slot name when cacheLoaded is true, used to load/save the AuthenticationRecord. */
+  cacheName?: string;
 }
 
 /**
@@ -149,14 +152,53 @@ export async function buildInteractiveCredentialOptions(config: {
     redirectUri: config.redirectUri,
   };
 
+  let effectiveCacheName: string | undefined;
   if (cacheLoaded) {
+    effectiveCacheName = config.tokenCacheName || "Lokka";
     options.tokenCachePersistenceOptions = {
       enabled: true,
-      name: config.tokenCacheName || "Lokka",
+      name: effectiveCacheName,
     };
+
+    // Inject the persisted AuthenticationRecord so MSAL can locate the
+    // matching cache entry without prompting. Without this, the cache is
+    // populated on first sign-in but never reused across processes.
+    const record = loadAuthenticationRecord(effectiveCacheName);
+    if (record) {
+      options.authenticationRecord = record;
+    }
   }
 
-  return { options, cacheLoaded };
+  return { options, cacheLoaded, cacheName: effectiveCacheName };
+}
+
+/**
+ * Capture and persist the AuthenticationRecord of an InteractiveBrowserCredential
+ * or DeviceCodeCredential, so the next process can perform silent sign-in.
+ * Called after the credential has been built; triggers the interactive flow on
+ * first run and is a silent no-op on subsequent runs (record already saved).
+ */
+export async function captureAndPersistAuthenticationRecord(
+  credential: InteractiveBrowserCredential | DeviceCodeCredential,
+  cacheName: string,
+  scopes: string | string[],
+): Promise<void> {
+  try {
+    const record = await credential.authenticate(scopes);
+    if (!record) {
+      logger.info(
+        "authenticate() returned no AuthenticationRecord; silent sign-in on next restart will not work",
+      );
+      return;
+    }
+    const previous = loadAuthenticationRecord(cacheName);
+    if (!previous || previous.homeAccountId !== record.homeAccountId) {
+      saveAuthenticationRecord(cacheName, record);
+    }
+  } catch (error) {
+    logger.error("Failed to capture AuthenticationRecord", error);
+    throw error;
+  }
 }
 
 export class AuthManager {
@@ -208,7 +250,7 @@ export class AuthManager {
 
         logger.info(`Initializing Interactive authentication with tenant ID: ${tenantId}, client ID: ${clientId}`);
 
-        const { options: interactiveOpts, cacheLoaded } =
+        const { options: interactiveOpts, cacheLoaded, cacheName } =
           await buildInteractiveCredentialOptions({
             tenantId,
             clientId,
@@ -221,16 +263,18 @@ export class AuthManager {
           logger.info("Interactive credential token cache persistence active");
         }
 
+        let interactiveCredential: InteractiveBrowserCredential | DeviceCodeCredential;
         try {
           // Try Interactive Browser first
-          this.credential = new InteractiveBrowserCredential(interactiveOpts);
+          interactiveCredential = new InteractiveBrowserCredential(interactiveOpts);
         } catch (error) {
           // Fallback to Device Code flow
           logger.info("Interactive browser failed, falling back to device code flow");
-          this.credential = new DeviceCodeCredential({
+          interactiveCredential = new DeviceCodeCredential({
             tenantId: tenantId,
             clientId: clientId,
             tokenCachePersistenceOptions: interactiveOpts.tokenCachePersistenceOptions,
+            authenticationRecord: interactiveOpts.authenticationRecord,
             userPromptCallback: (info: DeviceCodeInfo) => {
               console.log(`\n🔐 Authentication Required:`);
               console.log(`Please visit: ${info.verificationUri}`);
@@ -238,6 +282,19 @@ export class AuthManager {
               return Promise.resolve();
             },
           });
+        }
+        this.credential = interactiveCredential;
+
+        // When the cache is enabled, capture the AuthenticationRecord so the
+        // next process can resolve the cached tokens silently. This runs the
+        // interactive flow on first sign-in and is silent on subsequent runs
+        // (the record was injected via interactiveOpts).
+        if (cacheLoaded && cacheName) {
+          await captureAndPersistAuthenticationRecord(
+            interactiveCredential,
+            cacheName,
+            "https://graph.microsoft.com/.default",
+          );
         }
         break;
 
