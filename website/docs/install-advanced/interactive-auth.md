@@ -6,7 +6,10 @@ slug: /install-advanced/interactive-auth
 
 This authentication method opens a browser window and prompts the user to sign into their Microsoft tenant.
 
-By default the user must authenticate each time the client application (Claude, VS Code) is started. Setting `USE_TOKEN_CACHE=true` opts in to persistent caching that dramatically reduces these prompts — see [Persistent token cache](#persistent-token-cache) below.
+By default the user must authenticate each time the client application (Claude, VS Code) is started. Two opt-in features dramatically reduce these prompts:
+
+- `USE_TOKEN_CACHE=true` — persistent refresh token cache, see [Persistent token cache](#persistent-token-cache).
+- `USE_BROKER=true` — native broker (WAM) SSO with the OS account, see [Native broker (WAM)](#native-broker-wam).
 
 Interactive auth also allows the client to dynamically request and consent to additional permissions without having to look up the app in the Entra portal and grant permissions.
 
@@ -37,6 +40,40 @@ The cache uses the Microsoft-supported `@azure/identity-cache-persistence` plugi
 ```
 
 This variable only applies to Interactive mode; other modes (`USE_CERTIFICATE`, client credentials, `USE_CLIENT_TOKEN`) ignore it.
+
+## Native broker (WAM)
+
+Set `USE_BROKER=true` to enable the native authentication broker. On Windows this uses WAM (Web Account Manager) and, combined with the current OS account, signs in with no UI when the Windows account matches the requested tenant.
+
+> ⚠️ **`USE_BROKER=true` requires a custom Entra app.** The default Lokka app registration does not have the broker redirect URI configured, so the broker handshake will fail and the server will fall back to the device code flow. To enable WAM properly:
+>
+> 1. Register your own Entra app, following [Option 2: Interactive auth with custom app](#option-2-interactive-auth-with-custom-app) above.
+> 2. Under **Authentication** → **Add a platform** → **Mobile and desktop applications**, add the redirect URI `ms-appx-web://Microsoft.AAD.BrokerPlugin/<client-id>` (replace `<client-id>` with your app's client ID).
+> 3. Set `TENANT_ID`, `CLIENT_ID`, `USE_INTERACTIVE=true`, and `USE_BROKER=true` in your environment.
+
+The broker uses the Microsoft-supported `@azure/identity-broker` plugin, shipped as an `optionalDependency`. Installation degrades gracefully on platforms where the native bindings are unavailable. If the broker handshake fails at runtime (e.g. with the default Lokka app), Lokka automatically falls back to the device code flow, inheriting the same cache configuration.
+
+Example: silent restarts on Windows with broker SSO and persistent cache.
+
+```json
+{
+  "mcpServers": {
+    "Lokka-Microsoft": {
+      "command": "npx",
+      "args": ["-y", "@merill/lokka"],
+      "env": {
+        "TENANT_ID": "<tenant-id>",
+        "CLIENT_ID": "<client-id>",
+        "USE_INTERACTIVE": "true",
+        "USE_TOKEN_CACHE": "true",
+        "USE_BROKER": "true"
+      }
+    }
+  }
+}
+```
+
+Like the cache, this variable only applies to Interactive mode.
 
 ## Option 1: Interactive auth with default app
 

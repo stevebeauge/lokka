@@ -208,6 +208,7 @@ The configuration of the server is done using environment variables. The followi
 | `ACCESS_TOKEN` | Initial access token for client-provided token mode. | No |
 | `USE_GRAPH_BETA` | Set to "false" to force all Graph API calls to use v1.0 instead of beta (default: true, allows beta). | No |
 | `USE_TOKEN_CACHE` | Set to "true" to persist the MSAL refresh token in the OS secure store (DPAPI / Keychain / libsecret). Subsequent server restarts sign in silently. Interactive mode only. | No |
+| `USE_BROKER` | Set to "true" to enable the native authentication broker (WAM on Windows) for SSO with the current OS account. **Requires a custom Entra app** with the broker redirect URI configured (see interactive auth docs). Interactive mode only. | No |
 | `TOKEN_CACHE_NAME` | Name of the MSAL cache slot when `USE_TOKEN_CACHE=true` (default: `Lokka`). Use distinct values to keep multiple accounts side by side. | No |
 
 ## Contributors
