@@ -3,13 +3,16 @@ import { logger } from "./logger.js";
 
 export interface IdentityPluginLoadOptions {
   cache: boolean;
+  broker: boolean;
 }
 
 export interface IdentityPluginLoadResult {
   cacheLoaded: boolean;
+  brokerLoaded: boolean;
 }
 
 let cacheRegistered = false;
+let brokerRegistered = false;
 
 function isModuleNotFound(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException | undefined)?.code;
@@ -20,6 +23,7 @@ export async function loadIdentityPlugins(
   opts: IdentityPluginLoadOptions
 ): Promise<IdentityPluginLoadResult> {
   let cacheLoaded = cacheRegistered;
+  let brokerLoaded = brokerRegistered;
 
   if (opts.cache && !cacheRegistered) {
     try {
@@ -39,5 +43,23 @@ export async function loadIdentityPlugins(
     }
   }
 
-  return { cacheLoaded };
+  if (opts.broker && !brokerRegistered) {
+    try {
+      const mod = await import("@azure/identity-broker");
+      useIdentityPlugin(mod.nativeBrokerPlugin);
+      brokerRegistered = true;
+      brokerLoaded = true;
+      logger.info("Native broker (WAM) plugin registered");
+    } catch (error) {
+      if (isModuleNotFound(error)) {
+        logger.info(
+          "WARN: USE_BROKER=true but @azure/identity-broker is not installed (optionalDependency failed). Falling back to browser flow."
+        );
+      } else {
+        logger.error("Failed to load @azure/identity-broker", error);
+      }
+    }
+  }
+
+  return { cacheLoaded, brokerLoaded };
 }

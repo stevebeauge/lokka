@@ -482,6 +482,7 @@ server.tool(
         clientId,
         redirectUri,
         useTokenCache: process.env.USE_TOKEN_CACHE === "true",
+        useBroker: process.env.USE_BROKER === "true",
         tokenCacheName: process.env.TOKEN_CACHE_NAME,
       });
 
@@ -531,6 +532,7 @@ server.tool(
         clientId,
         redirectUri,
         useTokenCache: process.env.USE_TOKEN_CACHE === "true",
+        useBroker: process.env.USE_BROKER === "true",
         tokenCacheName: process.env.TOKEN_CACHE_NAME
       };
 
@@ -666,6 +668,7 @@ async function main() {
     certificatePath,
     certificatePassword,
     useTokenCache: process.env.USE_TOKEN_CACHE === "true",
+    useBroker: process.env.USE_BROKER === "true",
     tokenCacheName: process.env.TOKEN_CACHE_NAME
   };
 

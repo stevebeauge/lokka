@@ -93,13 +93,14 @@ export var AuthMode;
 })(AuthMode || (AuthMode = {}));
 /**
  * Build options for InteractiveBrowserCredential, registering the cache
- * persistence plugin on demand. Shared between AuthManager and the
- * add-graph-permission tool so both code paths produce identical
+ * persistence and broker plugins on demand. Shared between AuthManager and
+ * the add-graph-permission tool so both code paths produce identical
  * credential configurations.
  */
 export async function buildInteractiveCredentialOptions(config) {
-    const { cacheLoaded } = await loadIdentityPlugins({
+    const { cacheLoaded, brokerLoaded } = await loadIdentityPlugins({
         cache: config.useTokenCache === true,
+        broker: config.useBroker === true,
     });
     const options = {
         tenantId: config.tenantId,
@@ -112,7 +113,70 @@ export async function buildInteractiveCredentialOptions(config) {
             name: config.tokenCacheName || "Lokka",
         };
     }
-    return { options, cacheLoaded };
+    if (brokerLoaded) {
+        options.brokerOptions = {
+            enabled: true,
+            useDefaultBrokerAccount: true,
+            parentWindowHandle: Buffer.alloc(8), // 8-byte null HWND (HWND_DESKTOP) for 64-bit Windows
+        };
+    }
+    return { options, cacheLoaded, brokerLoaded };
+}
+/**
+ * Wraps InteractiveBrowserCredential and falls back to DeviceCodeCredential
+ * at the first broker handshake failure (e.g. when USE_BROKER=true is set
+ * with an Entra app that does not have the WAM redirect URI configured).
+ * The fallback inherits the cache configuration so persistence still works
+ * when the broker can't be used.
+ */
+class InteractiveWithFallbackCredential {
+    opts;
+    tenantId;
+    clientId;
+    primary;
+    fallback = null;
+    constructor(opts, tenantId, clientId) {
+        this.opts = opts;
+        this.tenantId = tenantId;
+        this.clientId = clientId;
+        try {
+            this.primary = new InteractiveBrowserCredential(opts);
+        }
+        catch {
+            this.primary = null;
+        }
+    }
+    makeFallback() {
+        return new DeviceCodeCredential({
+            tenantId: this.tenantId,
+            clientId: this.clientId,
+            tokenCachePersistenceOptions: this.opts.tokenCachePersistenceOptions,
+            userPromptCallback: (info) => {
+                process.stderr.write(`\n🔐 Authentication Required:\n`);
+                process.stderr.write(`Please visit: ${info.verificationUri}\n`);
+                process.stderr.write(`And enter code: ${info.userCode}\n\n`);
+                return Promise.resolve();
+            },
+        });
+    }
+    async getToken(scopes, options) {
+        if (this.primary) {
+            try {
+                return await this.primary.getToken(scopes, options);
+            }
+            catch (error) {
+                if (error?.message?.includes('platform_broker_error')) {
+                    logger.info("Broker auth failed, switching to device code fallback");
+                    this.primary = null;
+                }
+                else {
+                    throw error;
+                }
+            }
+        }
+        this.fallback ??= this.makeFallback();
+        return this.fallback.getToken(scopes, options);
+    }
 }
 export class AuthManager {
     credential = null;
@@ -149,35 +213,18 @@ export class AuthManager {
                 const clientId = this.config.clientId || LokkaClientId;
                 const redirectUri = this.config.redirectUri || LokkaDefaultRedirectUri;
                 logger.info(`Initializing Interactive authentication with tenant ID: ${tenantId}, client ID: ${clientId}`);
-                const { options: interactiveOpts, cacheLoaded } = await buildInteractiveCredentialOptions({
+                const { options: interactiveOpts, cacheLoaded, brokerLoaded } = await buildInteractiveCredentialOptions({
                     tenantId,
                     clientId,
                     redirectUri,
                     useTokenCache: this.config.useTokenCache,
+                    useBroker: this.config.useBroker,
                     tokenCacheName: this.config.tokenCacheName,
                 });
-                if (cacheLoaded) {
-                    logger.info("Interactive credential token cache persistence active");
+                if (cacheLoaded || brokerLoaded) {
+                    logger.info(`Interactive credential features active — cache: ${cacheLoaded}, broker: ${brokerLoaded}`);
                 }
-                try {
-                    // Try Interactive Browser first
-                    this.credential = new InteractiveBrowserCredential(interactiveOpts);
-                }
-                catch (error) {
-                    // Fallback to Device Code flow
-                    logger.info("Interactive browser failed, falling back to device code flow");
-                    this.credential = new DeviceCodeCredential({
-                        tenantId: tenantId,
-                        clientId: clientId,
-                        tokenCachePersistenceOptions: interactiveOpts.tokenCachePersistenceOptions,
-                        userPromptCallback: (info) => {
-                            console.log(`\n🔐 Authentication Required:`);
-                            console.log(`Please visit: ${info.verificationUri}`);
-                            console.log(`And enter code: ${info.userCode}\n`);
-                            return Promise.resolve();
-                        },
-                    });
-                }
+                this.credential = new InteractiveWithFallbackCredential(interactiveOpts, tenantId, clientId);
                 break;
             default:
                 throw new Error(`Unsupported authentication mode: ${this.config.mode}`);
