@@ -2,6 +2,7 @@ import { ClientSecretCredential, ClientCertificateCredential, InteractiveBrowser
 import jwt from "jsonwebtoken";
 import { logger } from "./logger.js";
 import { LokkaClientId, LokkaDefaultTenantId, LokkaDefaultRedirectUri } from "./constants.js";
+import { loadIdentityPlugins } from "./identity-plugins.js";
 // Constants
 const ONE_HOUR_IN_MS = 60 * 60 * 1000; // One hour in milliseconds
 // Helper function to parse JWT and extract scopes
@@ -90,6 +91,29 @@ export var AuthMode;
     AuthMode["Interactive"] = "interactive";
     AuthMode["Certificate"] = "certificate";
 })(AuthMode || (AuthMode = {}));
+/**
+ * Build options for InteractiveBrowserCredential, registering the cache
+ * persistence plugin on demand. Shared between AuthManager and the
+ * add-graph-permission tool so both code paths produce identical
+ * credential configurations.
+ */
+export async function buildInteractiveCredentialOptions(config) {
+    const { cacheLoaded } = await loadIdentityPlugins({
+        cache: config.useTokenCache === true,
+    });
+    const options = {
+        tenantId: config.tenantId,
+        clientId: config.clientId,
+        redirectUri: config.redirectUri,
+    };
+    if (cacheLoaded) {
+        options.tokenCachePersistenceOptions = {
+            enabled: true,
+            name: config.tokenCacheName || "Lokka",
+        };
+    }
+    return { options, cacheLoaded };
+}
 export class AuthManager {
     credential = null;
     config;
@@ -123,14 +147,21 @@ export class AuthManager {
                 // Use defaults if not provided
                 const tenantId = this.config.tenantId || LokkaDefaultTenantId;
                 const clientId = this.config.clientId || LokkaClientId;
+                const redirectUri = this.config.redirectUri || LokkaDefaultRedirectUri;
                 logger.info(`Initializing Interactive authentication with tenant ID: ${tenantId}, client ID: ${clientId}`);
+                const { options: interactiveOpts, cacheLoaded } = await buildInteractiveCredentialOptions({
+                    tenantId,
+                    clientId,
+                    redirectUri,
+                    useTokenCache: this.config.useTokenCache,
+                    tokenCacheName: this.config.tokenCacheName,
+                });
+                if (cacheLoaded) {
+                    logger.info("Interactive credential token cache persistence active");
+                }
                 try {
                     // Try Interactive Browser first
-                    this.credential = new InteractiveBrowserCredential({
-                        tenantId: tenantId,
-                        clientId: clientId,
-                        redirectUri: this.config.redirectUri || LokkaDefaultRedirectUri,
-                    });
+                    this.credential = new InteractiveBrowserCredential(interactiveOpts);
                 }
                 catch (error) {
                     // Fallback to Device Code flow
@@ -138,6 +169,7 @@ export class AuthManager {
                     this.credential = new DeviceCodeCredential({
                         tenantId: tenantId,
                         clientId: clientId,
+                        tokenCachePersistenceOptions: interactiveOpts.tokenCachePersistenceOptions,
                         userPromptCallback: (info) => {
                             console.log(`\n🔐 Authentication Required:`);
                             console.log(`Please visit: ${info.verificationUri}`);
