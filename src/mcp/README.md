@@ -1,6 +1,17 @@
-# Lokka
+# Lokka (fork distribution)
 
-[![npm version](https://badge.fury.io/js/@merill%2Flokka.svg)](https://badge.fury.io/js/@merill%2Flokka)
+> **🍴 This is a fork distribution of [`@merill/lokka`](https://github.com/merill/lokka).**
+>
+> It exists as a temporary drop-in replacement while pull requests against the upstream project are pending review. Once the relevant PRs are merged upstream, this package will be deprecated and users should switch back to `@merill/lokka`.
+>
+> All credit for the original project goes to [@merill](https://github.com/merill) and contributors. License: MIT (unchanged).
+>
+> **Additional features in this fork** (compared to the latest upstream release):
+> - Multi-tenant support for app-only auth ([upstream PR #39](https://github.com/merill/lokka/pull/39))
+> - Optional persistent MSAL token cache for Interactive mode (`USE_TOKEN_CACHE`)
+> - Optional native broker (WAM) SSO for Interactive mode (`USE_BROKER`)
+>
+> Source: [stevebeauge/lokka](https://github.com/stevebeauge/lokka) · Issues specific to the fork distribution: [report here](https://github.com/stevebeauge/lokka/issues). For issues that also affect upstream, please open them at [merill/lokka](https://github.com/merill/lokka/issues).
 
 Lokka is a model-context-protocol server for the Microsoft Graph and Azure RM APIs that allows you to query and manage your Azure and Microsoft 365 tenants with AI.
 
@@ -34,7 +45,7 @@ This is the simplest config and uses the default Lokka app.
   "mcpServers": {
     "Lokka-Microsoft": {
       "command": "npx",
-      "args": ["-y", "@merill/lokka"]
+      "args": ["-y", "@handnet/lokka"]
     }
   }
 }
@@ -49,7 +60,7 @@ If you wish to use a custom Microsoft Entra app, you can create a new app regist
   "mcpServers": {
     "Lokka-Microsoft": {
       "command": "npx",
-      "args": ["-y", "@merill/lokka"],
+      "args": ["-y", "@handnet/lokka"],
       "env": {
         "TENANT_ID": "<tenant-id>",
         "CLIENT_ID": "<client-id>",
@@ -77,7 +88,7 @@ App only authentication using a PEM-encoded client certificate:
   "mcpServers": {
     "Lokka-Microsoft": {
       "command": "npx",
-      "args": ["-y", "@merill/lokka"],
+      "args": ["-y", "@handnet/lokka"],
       "env": {
         "TENANT_ID": "<tenant-id>",
         "CLIENT_ID": "<client-id>",
@@ -103,7 +114,7 @@ openssl pkcs12 -in /path/to/cert.pfx -out /path/to/cert.pem -nodes -clcerts
   "mcpServers": {
     "Lokka-Microsoft": {
       "command": "npx",
-      "args": ["-y", "@merill/lokka"],
+      "args": ["-y", "@handnet/lokka"],
       "env": {
         "TENANT_ID": "<tenant-id>",
         "CLIENT_ID": "<client-id>",
@@ -123,7 +134,7 @@ Token-based authentication where the MCP Client provides access tokens:
   "mcpServers": {
     "Lokka-Microsoft": {
       "command": "npx",
-      "args": ["-y", "@merill/lokka"],
+      "args": ["-y", "@handnet/lokka"],
       "env": {
         "USE_CLIENT_TOKEN": "true"
       }
@@ -243,7 +254,7 @@ To use this server with the Claude Desktop app, add the following configuration 
   "mcpServers": {
     "Lokka-Microsoft": {
       "command": "npx",
-      "args": ["-y", "@merill/lokka"]
+      "args": ["-y", "@handnet/lokka"]
     }
   }
 }
@@ -256,7 +267,7 @@ To use this server with the Claude Desktop app, add the following configuration 
   "mcpServers": {
     "Lokka-Microsoft": {
       "command": "npx",
-      "args": ["-y", "@merill/lokka"],
+      "args": ["-y", "@handnet/lokka"],
       "env": {
         "TENANT_ID": "<tenant-id>",
         "CLIENT_ID": "<client-id>",

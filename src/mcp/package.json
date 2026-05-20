@@ -1,11 +1,14 @@
 {
-  "name": "@merill/lokka",
-  "version": "0.3.0",
-  "description": "Lokka is a Model Context Protocol (MCP) server for Microsoft Graph.",
+  "name": "@handnet/lokka",
+  "version": "0.3.0-fork.1",
+  "description": "Fork distribution of @merill/lokka with pending PRs applied. Drop-in replacement while upstream PRs are in review.",
   "license": "MIT",
   "author": "Merill",
-  "homepage": "https://lokka.dev",
-  "bugs": "https://github.com/merill/lokka/issues",
+  "contributors": [
+    "Steve Beaugé <184604+stevebeauge@users.noreply.github.com>"
+  ],
+  "homepage": "https://github.com/stevebeauge/lokka#readme",
+  "bugs": "https://github.com/stevebeauge/lokka/issues",
   "main": "main.js",
   "type": "module",
   "keywords": [
@@ -19,7 +22,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/merill/lokka.git",
+    "url": "git+https://github.com/stevebeauge/lokka.git",
     "directory": "src/mcp"
   },
   "bin": {
@@ -32,7 +35,9 @@
     "test:token": "node build/test-token-auth.js",
     "test:simple": "node build/simple-token-test.js",
     "test:live": "node build/live-test.js",
-    "start": "node build/main.js"
+    "start": "node build/main.js",
+    "version:fork": "npm version prerelease --preid=fork",
+    "publish:fork": "npm run build && npm publish --access public"
   },
   "files": [
     "build"
