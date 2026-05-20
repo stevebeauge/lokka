@@ -106,6 +106,7 @@ export async function buildInteractiveCredentialOptions(config) {
         tenantId: config.tenantId,
         clientId: config.clientId,
         redirectUri: config.redirectUri,
+        additionallyAllowedTenants: ['*'],
     };
     if (cacheLoaded) {
         options.tokenCachePersistenceOptions = {
@@ -150,6 +151,7 @@ class InteractiveWithFallbackCredential {
         return new DeviceCodeCredential({
             tenantId: this.tenantId,
             clientId: this.clientId,
+            additionallyAllowedTenants: ['*'],
             tokenCachePersistenceOptions: this.opts.tokenCachePersistenceOptions,
             userPromptCallback: (info) => {
                 process.stderr.write(`\n🔐 Authentication Required:\n`);
@@ -191,7 +193,7 @@ export class AuthManager {
                     throw new Error("Client credentials mode requires tenantId, clientId, and clientSecret");
                 }
                 logger.info("Initializing Client Credentials authentication");
-                this.credential = new ClientSecretCredential(this.config.tenantId, this.config.clientId, this.config.clientSecret);
+                this.credential = new ClientSecretCredential(this.config.tenantId, this.config.clientId, this.config.clientSecret, { additionallyAllowedTenants: ['*'] });
                 break;
             case AuthMode.ClientProvidedToken:
                 logger.info("Initializing Client Provided Token authentication");
@@ -205,7 +207,7 @@ export class AuthManager {
                 this.credential = new ClientCertificateCredential(this.config.tenantId, this.config.clientId, {
                     certificatePath: this.config.certificatePath,
                     certificatePassword: this.config.certificatePassword
-                });
+                }, { additionallyAllowedTenants: ['*'] });
                 break;
             case AuthMode.Interactive:
                 // Use defaults if not provided

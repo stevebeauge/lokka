@@ -151,6 +151,7 @@ export async function buildInteractiveCredentialOptions(config: {
     tenantId: config.tenantId,
     clientId: config.clientId,
     redirectUri: config.redirectUri,
+    additionallyAllowedTenants: ['*'],
   };
 
   if (cacheLoaded) {
@@ -198,6 +199,7 @@ class InteractiveWithFallbackCredential implements TokenCredential {
     return new DeviceCodeCredential({
       tenantId: this.tenantId,
       clientId: this.clientId,
+      additionallyAllowedTenants: ['*'],
       tokenCachePersistenceOptions: this.opts.tokenCachePersistenceOptions,
       userPromptCallback: (info: DeviceCodeInfo) => {
         process.stderr.write(`\n🔐 Authentication Required:\n`);
@@ -244,7 +246,8 @@ export class AuthManager {
         this.credential = new ClientSecretCredential(
           this.config.tenantId,
           this.config.clientId,
-          this.config.clientSecret
+          this.config.clientSecret,
+          { additionallyAllowedTenants: ['*'] }
         );
         break;
 
@@ -261,10 +264,15 @@ export class AuthManager {
           throw new Error("Certificate mode requires tenantId, clientId, and certificatePath");
         }
         logger.info("Initializing Certificate authentication");
-        this.credential = new ClientCertificateCredential(this.config.tenantId, this.config.clientId, {
-          certificatePath: this.config.certificatePath,
-          certificatePassword: this.config.certificatePassword
-        });
+        this.credential = new ClientCertificateCredential(
+          this.config.tenantId,
+          this.config.clientId,
+          {
+            certificatePath: this.config.certificatePath,
+            certificatePassword: this.config.certificatePassword
+          },
+          { additionallyAllowedTenants: ['*'] }
+        );
         break;
 
       case AuthMode.Interactive:
