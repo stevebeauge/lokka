@@ -1,12 +1,14 @@
 import { useIdentityPlugin } from "@azure/identity";
 import { logger } from "./logger.js";
 let cacheRegistered = false;
+let brokerRegistered = false;
 function isModuleNotFound(error) {
     const code = error?.code;
     return code === "ERR_MODULE_NOT_FOUND" || code === "MODULE_NOT_FOUND";
 }
 export async function loadIdentityPlugins(opts) {
     let cacheLoaded = cacheRegistered;
+    let brokerLoaded = brokerRegistered;
     if (opts.cache && !cacheRegistered) {
         try {
             const mod = await import("@azure/identity-cache-persistence");
@@ -24,5 +26,22 @@ export async function loadIdentityPlugins(opts) {
             }
         }
     }
-    return { cacheLoaded };
+    if (opts.broker && !brokerRegistered) {
+        try {
+            const mod = await import("@azure/identity-broker");
+            useIdentityPlugin(mod.nativeBrokerPlugin);
+            brokerRegistered = true;
+            brokerLoaded = true;
+            logger.info("Native broker (WAM) plugin registered");
+        }
+        catch (error) {
+            if (isModuleNotFound(error)) {
+                logger.info("WARN: USE_BROKER=true but @azure/identity-broker is not installed (optionalDependency failed). Falling back to browser flow.");
+            }
+            else {
+                logger.error("Failed to load @azure/identity-broker", error);
+            }
+        }
+    }
+    return { cacheLoaded, brokerLoaded };
 }

@@ -402,6 +402,7 @@ server.tool("add-graph-permission", "Request additional Microsoft Graph permissi
             clientId,
             redirectUri,
             useTokenCache: process.env.USE_TOKEN_CACHE === "true",
+            useBroker: process.env.USE_BROKER === "true",
             tokenCacheName: process.env.TOKEN_CACHE_NAME,
         });
         let newCredential;
@@ -445,6 +446,7 @@ server.tool("add-graph-permission", "Request additional Microsoft Graph permissi
             clientId,
             redirectUri,
             useTokenCache: process.env.USE_TOKEN_CACHE === "true",
+            useBroker: process.env.USE_BROKER === "true",
             tokenCacheName: process.env.TOKEN_CACHE_NAME
         };
         // Create a new auth manager instance
@@ -565,6 +567,7 @@ async function main() {
         certificatePath,
         certificatePassword,
         useTokenCache: process.env.USE_TOKEN_CACHE === "true",
+        useBroker: process.env.USE_BROKER === "true",
         tokenCacheName: process.env.TOKEN_CACHE_NAME
     };
     authManager = new AuthManager(authConfig);
