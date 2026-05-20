@@ -6,9 +6,37 @@ slug: /install-advanced/interactive-auth
 
 This authentication method opens a browser window and prompts the user to sign into their Microsoft tenant.
 
-It currently requires the user to authenticate each time the client application (Claude, VS Code) is started.
+By default the user must authenticate each time the client application (Claude, VS Code) is started. Setting `USE_TOKEN_CACHE=true` opts in to persistent caching that dramatically reduces these prompts — see [Persistent token cache](#persistent-token-cache) below.
 
 Interactive auth also allows the client to dynamically request and consent to additional permissions without having to look up the app in the Entra portal and grant permissions.
+
+## Persistent token cache
+
+Set `USE_TOKEN_CACHE=true` alongside `USE_INTERACTIVE=true` to persist the MSAL refresh token in the OS secure store (DPAPI / Credential Manager on Windows, Keychain on macOS, libsecret on Linux). The next server start signs in silently as long as the refresh token is valid (~90 days, sliding).
+
+| Variable | Effect |
+|---|---|
+| `USE_TOKEN_CACHE=true` | Enable cache persistence. |
+| `TOKEN_CACHE_NAME` | Optional cache slot name (default `Lokka`). Useful to keep multiple accounts side by side. |
+
+The cache uses the Microsoft-supported `@azure/identity-cache-persistence` plugin, shipped as an `optionalDependency`. Installation degrades gracefully on platforms where the native bindings are unavailable — the flag becomes a no-op and a warning is logged.
+
+```json
+{
+  "mcpServers": {
+    "Lokka-Microsoft": {
+      "command": "npx",
+      "args": ["-y", "@merill/lokka"],
+      "env": {
+        "USE_INTERACTIVE": "true",
+        "USE_TOKEN_CACHE": "true"
+      }
+    }
+  }
+}
+```
+
+This variable only applies to Interactive mode; other modes (`USE_CERTIFICATE`, client credentials, `USE_CLIENT_TOKEN`) ignore it.
 
 ## Option 1: Interactive auth with default app
 

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { Client, PageIterator, PageCollection } from "@microsoft/microsoft-graph-client";
 import fetch from 'isomorphic-fetch'; // Required polyfill for Graph client
 import { logger } from "./logger.js";
-import { AuthManager, AuthConfig, AuthMode } from "./auth.js";
+import { AuthManager, AuthConfig, AuthMode, buildInteractiveCredentialOptions } from "./auth.js";
 import { LokkaClientId, LokkaDefaultTenantId, LokkaDefaultRedirectUri, getDefaultGraphApiVersion } from "./constants.js";
 
 // Set up global fetch for the Microsoft Graph client
@@ -475,20 +475,26 @@ server.tool(
       console.log(`Scopes: ${scopes.join(', ')}`);
       console.log(`You will be prompted to sign in to grant these permissions.\n`);
 
+      // Reuse the same cache configuration as initial auth so the fresh
+      // sign-in benefits from the persisted refresh token.
+      const { options: interactiveOpts } = await buildInteractiveCredentialOptions({
+        tenantId,
+        clientId,
+        redirectUri,
+        useTokenCache: process.env.USE_TOKEN_CACHE === "true",
+        tokenCacheName: process.env.TOKEN_CACHE_NAME,
+      });
+
       let newCredential;
       let tokenResponse;
-      
+
       try {
         // Try Interactive Browser first - create fresh instance each time
-        newCredential = new InteractiveBrowserCredential({
-          tenantId: tenantId,
-          clientId: clientId,
-          redirectUri: redirectUri,
-        });
-        
+        newCredential = new InteractiveBrowserCredential(interactiveOpts);
+
         // Request token immediately after creating credential
         tokenResponse = await newCredential.getToken(scopeString);
-        
+
       } catch (error) {
         // Fallback to Device Code flow
         logger.info("Interactive browser failed, falling back to device code flow");
@@ -523,7 +529,9 @@ server.tool(
         mode: AuthMode.Interactive,
         tenantId,
         clientId,
-        redirectUri
+        redirectUri,
+        useTokenCache: process.env.USE_TOKEN_CACHE === "true",
+        tokenCacheName: process.env.TOKEN_CACHE_NAME
       };
 
       // Create a new auth manager instance
@@ -656,7 +664,9 @@ async function main() {
     accessToken: initialAccessToken,
     redirectUri: process.env.REDIRECT_URI,
     certificatePath,
-    certificatePassword
+    certificatePassword,
+    useTokenCache: process.env.USE_TOKEN_CACHE === "true",
+    tokenCacheName: process.env.TOKEN_CACHE_NAME
   };
 
   authManager = new AuthManager(authConfig);

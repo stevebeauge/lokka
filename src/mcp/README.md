@@ -207,6 +207,8 @@ The configuration of the server is done using environment variables. The followi
 | `REDIRECT_URI` | Redirect URI for interactive authentication (default: `http://localhost:3200`). | No |
 | `ACCESS_TOKEN` | Initial access token for client-provided token mode. | No |
 | `USE_GRAPH_BETA` | Set to "false" to force all Graph API calls to use v1.0 instead of beta (default: true, allows beta). | No |
+| `USE_TOKEN_CACHE` | Set to "true" to persist the MSAL refresh token in the OS secure store (DPAPI / Keychain / libsecret). Subsequent server restarts sign in silently. Interactive mode only. | No |
+| `TOKEN_CACHE_NAME` | Name of the MSAL cache slot when `USE_TOKEN_CACHE=true` (default: `Lokka`). Use distinct values to keep multiple accounts side by side. | No |
 
 ## Contributors
 

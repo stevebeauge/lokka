@@ -46,6 +46,9 @@
     "jsonwebtoken": "^9.0.2",
     "zod": "^3.24.2"
   },
+  "optionalDependencies": {
+    "@azure/identity-cache-persistence": "^1.2.0"
+  },
   "devDependencies": {
     "@types/isomorphic-fetch": "^0.0.39",
     "@types/node": "^22.13.17",
